@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>cppideis Pro - 智能图表引擎</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/theme/material.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/javascript/javascript.min.js"></script>
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        :root {
+            --text: #1d1d1f;
+            --muted: #6b7280;
+            --panel: #ffffff;
+            --panel-soft: #fbfbfa;
+            --stroke: #e6e6e3;
+            --stroke-dark: #d7d7d2;
+            --blue: #111827;
+            --indigo: #111827;
+            --green: #16a34a;
+            --danger: #e11d48;
+            --shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
+            --mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+            --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            --fs-brand: 19px;
+            --fs-overline: 10px;
+            --fs-title: 15px;
+            --fs-body: 14px;
+            --fs-control: 13px;
+            --fs-caption: 12px;
+            --fs-status: 11px;
+            --fs-code: 14px;
+            --lh-tight: 1.25;
+            --lh-normal: 1.5;
+            --lh-code: 1.65;
+            --fw-regular: 500;
+            --fw-medium: 650;
+            --fw-semibold: 720;
+            --fw-bold: 780;
+        }
+
+        html, body {
+            height: 100%;
+        }
+
+        body {
+            margin: 0;
+            color: var(--text);
+            font-family: var(--sans);
+            font-size: var(--fs-body);
+            line-height: var(--lh-normal);
+            overflow: auto;
+            background:
+                radial-gradient(circle at 50% -10%, rgba(255, 255, 255, 0.95), transparent 34%),
+                #f6f5f2;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        ::-webkit-scrollbar {
+            width: 7px;
+            height: 7px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(100, 116, 139, 0.28);
+            border-radius: 999px;
+        }
+
+        button, textarea, input {
+            font: inherit;
+        }
+
+        button {
+            border: 0;
+        }
+
+        .app {
+            min-height: 100vh;
+            display: grid;
+            grid-template-rows: auto auto auto minmax(560px, 1fr);
+        }
+
+        .topbar {
+            display: grid;
+            grid-template-columns: minmax(180px, 1fr) auto;
+            gap: 24px;
+            align-items: center;
+            width: min(100% - 64px, 1520px);
+            margin: 0 auto;
+            padding: 16px 0 10px;
+            background: transparent;
+            border-bottom: 0;
+            box-shadow: none;
+            position: relative;
+            z-index: 2;
+        }
+
+        .brand {
+            display: flex;
+            flex-direction: column;
+            padding-left: 4px;
+            min-width: 0;
+        }
+
+        .brand-main {
+            font-size: var(--fs-brand);
+            line-height: var(--lh-tight);
+            font-weight: var(--fw-bold);
+            letter-spacing: 0;
+            color: #111827;
+        }
+
+        .brand-sub {
+            color: var(--muted);
+            font-size: var(--fs-overline);
+            line-height: var(--lh-tight);
+            font-weight: var(--fw-semibold);
+            letter-spacing: 0.12em;
+            margin-top: 1px;
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        .command-panel {
+            display: grid;
+            grid-template-columns: auto minmax(280px, 1fr) auto;
+            gap: 12px;
+            align-items: center;
+            width: min(100% - 64px, 1520px);
+            margin: 8px auto 16px;
+            padding: 10px;
+            border: 1px solid rgba(215, 215, 210, 0.86);
+            border-radius: 18px;
+            background: rgba(255, 255, 255, 0.94);
+            box-shadow: 0 14px 34px rgba(15, 23, 42, 0.07);
+            position: relative;
+            z-index: 1;
+        }
+
+        .prompt-wrap {
+            min-width: 0;
+        }
+
+        .mode-tabs {
+            display: inline-grid;
+            grid-auto-flow: column;
+            gap: 3px;
+            padding: 3px;
+            border: 1px solid var(--stroke);
+            border-radius: 13px;
+            background: #f3f3f1;
+            box-shadow: none;
+            width: auto;
+            justify-content: start;
+            overflow-x: auto;
+        }
+
+        .mode-btn {
+            min-width: 64px;
+            height: 36px;
+            padding: 0 12px;
+            border-radius: 10px;
+            color: #475569;
+            background: transparent;
+            font-size: var(--fs-control);
+            line-height: var(--lh-tight);
+            font-weight: var(--fw-semibold);
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .mode-btn.active {
+            color: white;
+            background: #111827;
+            box-shadow: 0 10px 22px rgba(15, 23, 42, 0.16);
+        }
+
+        .prompt {
+            width: 100%;
+            min-height: 48px;
+            min-width: 160px;
+            border: 1px solid var(--stroke);
+            border-radius: 14px;
+            background: #ffffff;
+            color: #334155;
+            padding: 12px 14px;
+            outline: none;
+            font-size: var(--fs-body);
+            line-height: var(--lh-normal);
+            resize: vertical;
+            box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.05);
+        }
+
+        .prompt:focus {
+            border-color: #111827;
+            background: #ffffff;
+        }
+
+        .primary-btn {
+            height: 48px;
+            border-radius: 14px;
+            padding: 0 24px;
+            color: white;
+            background: #111827;
+            box-shadow: 0 12px 24px rgba(15, 23, 42, 0.16);
+            font-size: var(--fs-control);
+            line-height: var(--lh-tight);
+            font-weight: var(--fw-bold);
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .primary-btn:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
+        }
+
+        .primary-btn:disabled {
+            cursor: wait;
+            opacity: 0.72;
+            transform: none;
+        }
+
+        .workspace {
+            min-height: 0;
+            height: calc(100vh - 184px);
+            min-height: 560px;
+            display: grid;
+            grid-template-columns: minmax(420px, 0.39fr) minmax(620px, 0.61fr);
+            gap: 18px;
+            width: min(100% - 64px, 1520px);
+            margin: 0 auto;
+            padding: 0 0 24px;
+        }
+
+        .panel {
+            min-width: 0;
+            min-height: 0;
+            display: grid;
+            grid-template-rows: auto 1fr;
+            overflow: hidden;
+            border: 1px solid var(--stroke);
+            border-radius: 16px;
+            background: var(--panel);
+            box-shadow: var(--shadow);
+        }
+
+        .panel-head {
+            min-height: 58px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 0 16px;
+            border-bottom: 1px solid var(--stroke);
+            background: var(--panel-soft);
+        }
+
+        .panel-title {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .panel-title strong {
+            font-size: var(--fs-title);
+            line-height: var(--lh-tight);
+            font-weight: var(--fw-semibold);
+        }
+
+        .panel-title span {
+            color: var(--muted);
+            font-size: var(--fs-caption);
+            line-height: var(--lh-tight);
+            margin-top: 2px;
+        }
+
+        .status-pill {
+            padding: 4px 8px;
+            border-radius: 9px;
+            color: #475569;
+            background: #f3f4f6;
+            border: 1px solid var(--stroke);
+            font-family: var(--mono);
+            font-size: var(--fs-status);
+            line-height: var(--lh-tight);
+            font-weight: var(--fw-medium);
+            white-space: nowrap;
+        }
+
+        .panel-tools {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .tool-btn {
+            height: 28px;
+            min-width: 30px;
+            padding: 0 9px;
+            border-radius: 9px;
+            border: 1px solid var(--stroke);
+            color: #475569;
+            background: #ffffff;
+            font-size: var(--fs-control);
+            line-height: var(--lh-tight);
+            font-weight: var(--fw-semibold);
+            cursor: pointer;
+        }
+
+        .tool-btn:hover:not(:disabled) {
+            background: #f9fafb;
+        }
+
+        .editor-body {
+            min-height: 0;
+            display: grid;
+            grid-template-rows: 1fr;
+        }
+
+        .template-bar {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 6px;
+            min-width: 0;
+            overflow-x: auto;
+            flex-wrap: nowrap;
+            width: min(100% - 64px, 1520px);
+            margin: 0 auto 12px;
+            padding: 0;
+        }
+
+        .template-btn {
+            height: 30px;
+            padding: 0 11px;
+            border-radius: 9px;
+            border: 1px solid var(--stroke);
+            color: #475569;
+            background: #ffffff;
+            font-size: var(--fs-control);
+            line-height: var(--lh-tight);
+            font-weight: var(--fw-medium);
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .template-btn:hover {
+            background: #ffffff;
+        }
+
+        .source-editor {
+            width: 100%;
+            height: 100%;
+            min-height: 420px;
+            border: 0;
+            resize: none;
+            outline: none;
+            background: transparent;
+            color: #334155;
+            padding: 18px;
+            font-family: var(--mono);
+            font-size: var(--fs-code);
+            line-height: var(--lh-code);
+        }
+
+        .CodeMirror {
+            height: 100%;
+            min-height: 0;
+            background: #ffffff;
+            color: #334155;
+            font-family: var(--mono);
+            font-size: var(--fs-code);
+            line-height: var(--lh-code);
+        }
+
+        .CodeMirror-scroll {
+            min-height: 0;
+        }
+
+        .CodeMirror-gutters {
+            background: #fafafa;
+            border-right: 1px solid var(--stroke);
+        }
+
+        .preview-panel {
+            position: relative;
+            background: #ffffff;
+        }
+
+        .ghost-btn {
+            height: 34px;
+            padding: 0 12px;
+            border-radius: 10px;
+            border: 1px solid var(--stroke);
+            color: #475569;
+            background: #ffffff;
+            box-shadow: none;
+            font-size: var(--fs-control);
+            line-height: var(--lh-tight);
+            font-weight: var(--fw-semibold);
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .ghost-btn:hover:not(:disabled) {
+            background: #f9fafb;
+            transform: translateY(-1px);
+        }
+
+        .ghost-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.46;
+            transform: none;
+        }
+
+        .preview-wrap {
+            min-height: 0;
+            overflow: auto;
+            padding: 34px;
+            background:
+                linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+                #fafafa;
+            background-size: 24px 24px;
+        }
+
+        .preview-shell {
+            min-width: 100%;
+            min-height: 100%;
+            display: grid;
+            place-items: center;
+            padding: 12px;
+            transform-origin: top center;
+            transition: transform 140ms ease;
+        }
+
+        .preview-shell svg {
+            max-width: 100%;
+            height: auto;
+            filter: drop-shadow(0 14px 22px rgba(15, 23, 42, 0.1));
+        }
+
+        .preview-shell svg .flowchart-link {
+            shape-rendering: crispEdges;
+            vector-effect: non-scaling-stroke;
+            stroke-linecap: square;
+            stroke-linejoin: miter;
+            stroke: #334155 !important;
+            stroke-width: 1.35px;
+        }
+
+        .preview-shell svg .node rect,
+        .preview-shell svg .node polygon,
+        .preview-shell svg .node circle,
+        .preview-shell svg .node ellipse,
+        .preview-shell svg .node path {
+            fill: #f8fafc !important;
+            stroke: #475569 !important;
+            stroke-width: 1.4px !important;
+        }
+
+        .preview-shell svg .nodeLabel,
+        .preview-shell svg .node text,
+        .preview-shell svg .label text {
+            color: #111827 !important;
+            fill: #111827 !important;
+        }
+
+        .preview-shell svg .edgeLabel,
+        .preview-shell svg .edgeLabel span {
+            color: #334155 !important;
+        }
+
+        .preview-shell svg .edgeLabel rect {
+            fill: #ffffff !important;
+            opacity: 0.92 !important;
+        }
+
+        .preview-shell svg .custom-flowchart-arrow {
+            fill: #334155;
+            stroke: none;
+            shape-rendering: geometricPrecision;
+        }
+
+        .empty, .error {
+            max-width: 520px;
+            border-radius: 18px;
+            padding: 20px 22px;
+            background: #ffffff;
+            border: 1px solid var(--stroke);
+            box-shadow: var(--shadow);
+            color: #64748b;
+            font-size: var(--fs-body);
+            line-height: var(--lh-normal);
+        }
+
+        .error {
+            color: var(--danger);
+            border-color: rgba(251, 113, 133, 0.28);
+            background: rgba(255, 241, 242, 0.88);
+            font-family: var(--mono);
+            font-size: var(--fs-control);
+            line-height: var(--lh-code);
+            white-space: pre-wrap;
+        }
+
+        .toast {
+            position: fixed;
+            left: 50%;
+            bottom: 22px;
+            transform: translateX(-50%);
+            z-index: 20;
+            padding: 11px 18px;
+            border-radius: 14px;
+            color: white;
+            background: rgba(15, 23, 42, 0.9);
+            box-shadow: 0 18px 44px rgba(15, 23, 42, 0.22);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 180ms ease;
+        }
+
+        .toast.show {
+            opacity: 1;
+        }
+
+        @media (max-width: 1240px) {
+            .command-panel {
+                grid-template-columns: auto minmax(220px, 1fr) auto;
+            }
+
+            .workspace {
+                grid-template-columns: minmax(380px, 0.44fr) minmax(480px, 0.56fr);
+            }
+
+            .mode-btn {
+                min-width: 58px;
+                padding: 0 10px;
+            }
+        }
+
+        @media (max-width: 900px) {
+            body {
+                overflow: auto;
+            }
+
+            .app {
+                height: auto;
+                min-height: 100vh;
+            }
+
+            .topbar {
+                grid-template-columns: 1fr;
+                width: min(100% - 36px, 1440px);
+                padding: 18px 0 10px;
+            }
+
+            .actions {
+                justify-content: flex-start;
+            }
+
+            .command-panel {
+                grid-template-columns: 1fr;
+                width: min(100% - 36px, 1120px);
+                margin: 10px auto 10px;
+            }
+
+            .mode-tabs {
+                width: 100%;
+            }
+
+            .primary-btn {
+                height: 52px;
+            }
+
+            .workspace {
+                grid-template-columns: 1fr;
+                grid-template-rows: minmax(420px, 48vh) 640px;
+                height: auto;
+                width: min(100% - 36px, 1440px);
+                padding: 16px 0 24px;
+            }
+
+            .preview-wrap {
+                padding: 28px;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .topbar {
+                gap: 12px;
+            }
+
+            .brand-main {
+                font-size: 18px;
+            }
+
+            .actions {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .ghost-btn,
+            .primary-btn {
+                width: 100%;
+            }
+
+            .panel-head {
+                align-items: center;
+                flex-direction: row;
+                min-height: 58px;
+                padding: 0 14px;
+            }
+
+            .preview-panel .panel-head {
+                align-items: flex-start;
+                flex-direction: column;
+                padding: 14px 16px;
+            }
+
+            .template-bar,
+            .panel-tools {
+                justify-content: flex-start;
+            }
+
+            .template-bar {
+                width: min(100% - 36px, 1440px);
+                margin-bottom: 10px;
+            }
+
+            .workspace {
+                width: min(100% - 28px, 1440px);
+            }
+
+            .mode-btn {
+                min-width: 72px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="app">
+        <header class="topbar">
+            <div class="brand">
+                <span class="brand-main">cppideis Pro</span>
+                <span class="brand-sub">AI DIAGRAM WORKSPACE</span>
+            </div>
+
+            <div class="actions">
+                <button class="ghost-btn" id="downloadSourceBtn">下载源码</button>
+                <button class="ghost-btn" id="downloadSvgBtn" disabled>下载 SVG</button>
+                <button class="ghost-btn" id="copyDrawioBtn">复制 Draw.io 源码</button>
+            </div>
+        </header>
+
+        <section class="command-panel">
+            <div class="mode-tabs" id="modeTabs">
+                <button class="mode-btn active" data-type="auto">自动</button>
+                <button class="mode-btn" data-type="flowchart">流程图</button>
+                <button class="mode-btn" data-type="mindmap">思维导图</button>
+                <button class="mode-btn" data-type="sequenceDiagram">时序图</button>
+                <button class="mode-btn" data-type="gantt">甘特图</button>
+            </div>
+            <div class="prompt-wrap">
+                <textarea id="userInput" class="prompt" rows="1" placeholder="描述企业需求，例如：出口业务从申请、资料校验、关务申报到放行出库，并包含异常处理。"></textarea>
+            </div>
+                <button class="primary-btn" id="generateBtn">AI 智能生成</button>
+        </section>
+
+        <div class="template-bar">
+            <button class="template-btn" data-template="export">出口业务</button>
+            <button class="template-btn" data-template="approval">审批流</button>
+            <button class="template-btn" data-template="mindmap">业务蓝图</button>
+            <button class="template-btn" data-template="sequence">系统交互</button>
+            <button class="template-btn" id="normalizeBtn">规范化</button>
+        </div>
+
+        <section class="workspace">
+            <section class="panel">
+                <header class="panel-head">
+                    <div class="panel-title">
+                        <strong>源码编辑</strong>
+                        <span>Mermaid，可导入 Draw.io / ProcessOn 继续编辑</span>
+                    </div>
+                    <div class="status-pill" id="editorStatus">ready</div>
+                </header>
+                <div class="editor-body">
+                    <textarea id="sourceEditor" class="source-editor" spellcheck="false"></textarea>
+                </div>
+            </section>
+
+            <section class="panel preview-panel">
+                <header class="panel-head">
+                    <div class="panel-title">
+                        <strong>实时预览</strong>
+                        <span>专业级图形预览，生成后可直接导出 SVG</span>
+                    </div>
+                    <div class="panel-tools">
+                        <button class="tool-btn" id="zoomOutBtn">-</button>
+                        <div class="status-pill" id="zoomStatus">100%</div>
+                        <button class="tool-btn" id="zoomInBtn">+</button>
+                        <button class="tool-btn" id="zoomResetBtn">适配</button>
+                        <div class="status-pill" id="qualityStatus">待检查</div>
+                        <div class="status-pill" id="previewStatus">idle</div>
+                    </div>
+                </header>
+                <div class="preview-wrap">
+                    <div class="preview-shell" id="preview">
+                        <div class="empty">左侧源码会实时渲染。输入企业需求后点击 AI 智能生成。</div>
+                    </div>
+                </div>
+            </section>
+        </section>
+    </main>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        mermaid.initialize({
+            startOnLoad: false,
+            securityLevel: 'loose',
+            theme: 'default',
+            flowchart: {
+                defaultRenderer: 'elk',
+                curve: 'step',
+                nodeSpacing: 64,
+                rankSpacing: 84,
+                padding: 14,
+                htmlLabels: false
+            },
+            themeVariables: {
+                primaryColor: '#f8fafc',
+                primaryTextColor: '#111827',
+                primaryBorderColor: '#475569',
+                lineColor: '#334155',
+                secondaryColor: '#f1f5f9',
+                tertiaryColor: '#ffffff',
+                fontFamily: 'Inter, system-ui, sans-serif'
+            }
+        });
+
+        const flowchartInit = '%%{init: {"flowchart": {"defaultRenderer": "elk", "curve": "step", "nodeSpacing": 64, "rankSpacing": 84, "padding": 14, "htmlLabels": false}, "themeVariables": {"primaryColor": "#f8fafc", "primaryTextColor": "#111827", "primaryBorderColor": "#475569", "lineColor": "#334155", "secondaryColor": "#f1f5f9", "tertiaryColor": "#ffffff"}}}%%';
+        const templates = {
+            export: `${flowchartInit}
+flowchart TD
+    Start([开始]) --> A[出口申请]
+    A --> B[资料校验]
+    B --> C{资料完整?}
+    C -->|是| D[合规审核]
+    C -->|否| C1[退回补齐]
+    C1 --> C1End([结束])
+    D --> E[关务申报]
+    E --> F[海关查验]
+    F --> G{查验通过?}
+    G -->|是| H[缴税放行]
+    G -->|否| G1[异常处置]
+    G1 --> G1End([结束])
+    H --> I[提货出库]
+    I --> End([结束])`,
+            approval: `${flowchartInit}
+flowchart TD
+    Start([开始]) --> A[提交申请]
+    A --> B[直属审批]
+    B --> C{审批通过?}
+    C -->|是| D[财务复核]
+    C -->|否| C1[退回修改]
+    C1 --> C1End([结束])
+    D --> E{复核通过?}
+    E -->|是| F[归档生效]
+    E -->|否| E1[驳回申请]
+    E1 --> E1End([结束])
+    F --> End([结束])`,
+            mindmap: `mindmap
+  企业交付蓝图
+    业务目标
+      减少绘图重复
+      统一表达规范
+      加速方案交付
+    核心流程
+      需求输入
+      AI生成
+      人工校订
+      源码导出
+    图表类型
+      流程图
+      思维导图
+      时序图
+      甘特图
+    系统能力
+      模式选择
+      实时预览
+      专业布局
+      导入编辑
+    交付物
+      Mermaid源码
+      SVG文件
+      操作手册
+      模板库`,
+            sequence: `sequenceDiagram
+    participant U as 用户
+    participant W as 工作台
+    participant A as AI服务
+    participant D as 绘图工具
+    U->>W: 输入企业需求
+    W->>A: 请求生成源码
+    A-->>W: 返回 Mermaid
+    W-->>U: 实时预览
+    U->>D: 粘贴源码编辑`
+        };
+
+        const userInput = document.getElementById('userInput');
+        const sourceTextarea = document.getElementById('sourceEditor');
+        const generateBtn = document.getElementById('generateBtn');
+        const downloadSourceBtn = document.getElementById('downloadSourceBtn');
+        const downloadSvgBtn = document.getElementById('downloadSvgBtn');
+        const copyDrawioBtn = document.getElementById('copyDrawioBtn');
+        const normalizeBtn = document.getElementById('normalizeBtn');
+        const zoomOutBtn = document.getElementById('zoomOutBtn');
+        const zoomInBtn = document.getElementById('zoomInBtn');
+        const zoomResetBtn = document.getElementById('zoomResetBtn');
+        const preview = document.getElementById('preview');
+        const editorStatus = document.getElementById('editorStatus');
+        const previewStatus = document.getElementById('previewStatus');
+        const qualityStatus = document.getElementById('qualityStatus');
+        const zoomStatus = document.getElementById('zoomStatus');
+        const toast = document.getElementById('toast');
+        let editor = null;
+        let renderTimer = null;
+        let renderSeq = 0;
+        let selectedType = 'auto';
+        let previewZoom = 1;
+
+        function getSource() {
+            return editor ? editor.getValue() : sourceTextarea.value;
+        }
+
+        function setSource(value) {
+            if (editor) {
+                editor.setValue(value);
+            } else {
+                sourceTextarea.value = value;
+                scheduleRender();
+            }
+        }
+
+        function initEditor() {
+            if (window.CodeMirror) {
+                editor = CodeMirror.fromTextArea(sourceTextarea, {
+                    mode: 'javascript',
+                    theme: 'material',
+                    lineNumbers: true,
+                    lineWrapping: true,
+                    tabSize: 4,
+                    indentUnit: 4
+                });
+                editor.on('change', scheduleRender);
+            }
+            setSource(templates.export);
+            scheduleRender();
+        }
+
+        function scheduleRender() {
+            clearTimeout(renderTimer);
+            editorStatus.textContent = 'editing';
+            renderTimer = setTimeout(renderMermaid, 240);
+        }
+
+        async function renderMermaid() {
+            const code = normalizeMermaidSource(getSource());
+            const seq = ++renderSeq;
+            if (!code) {
+                preview.innerHTML = '<div class="empty">左侧输入 Mermaid 源码后会实时渲染。</div>';
+                previewStatus.textContent = 'idle';
+                qualityStatus.textContent = '待检查';
+                setExportReady(false);
+                return;
+            }
+
+            previewStatus.textContent = 'rendering';
+            qualityStatus.textContent = '检查中';
+            editorStatus.textContent = 'ready';
+            setExportReady(false);
+            try {
+                const id = `diagram-${Date.now()}-${seq}`;
+                const { svg } = await mermaid.render(id, code);
+                if (seq !== renderSeq) return;
+                preview.innerHTML = svg;
+                straightenRenderedSvg();
+                applyPreviewZoom();
+                previewStatus.textContent = 'synced';
+                setExportReady(true);
+                checkQuality(code, seq);
+            } catch (error) {
+                if (seq !== renderSeq) return;
+                preview.innerHTML = `<div class="error">${escapeHtml(error.message || String(error))}</div>`;
+                previewStatus.textContent = 'error';
+                qualityStatus.textContent = '未通过';
+                setExportReady(false);
+            }
+        }
+
+        async function checkQuality(code, seq) {
+            try {
+                const response = await fetch('/quality', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mermaid_code: code })
+                });
+                if (seq !== renderSeq) return;
+                if (!response.ok) throw new Error('quality check failed');
+                const data = await response.json();
+                qualityStatus.textContent = data.passed ? '交付合格' : data.summary;
+                qualityStatus.title = data.issues && data.issues.length ? data.issues.join('；') : '图表满足当前企业交付规则';
+            } catch {
+                if (seq !== renderSeq) return;
+                qualityStatus.textContent = '待复核';
+                qualityStatus.title = '质量检查暂时不可用';
+            }
+        }
+
+        function straightenRenderedSvg() {
+            const svg = preview.querySelector('svg');
+            if (!svg) return;
+
+            svg.setAttribute('shape-rendering', 'geometricPrecision');
+            svg.querySelectorAll('.node rect, .node polygon, .node circle, .node ellipse, .node path').forEach((shape) => {
+                shape.setAttribute('fill', '#f8fafc');
+                shape.setAttribute('stroke', '#475569');
+                shape.setAttribute('stroke-width', '1.4');
+            });
+            svg.querySelectorAll('.nodeLabel, .node text, .label text').forEach((label) => {
+                label.setAttribute('fill', '#111827');
+                label.style.color = '#111827';
+            });
+            svg.querySelectorAll('.edgeLabel rect').forEach((rect) => {
+                rect.setAttribute('fill', '#ffffff');
+                rect.setAttribute('opacity', '0.92');
+            });
+            svg.querySelectorAll('.edgeLabel, .edgeLabel span').forEach((label) => {
+                label.style.color = '#334155';
+            });
+            svg.querySelectorAll('path.flowchart-link').forEach((path) => {
+                const originalPath = path.getAttribute('d') || '';
+                path.setAttribute('d', straightenSvgPathSegments(roundSvgPathCoordinates(originalPath)));
+                path.removeAttribute('marker-end');
+                path.style.markerEnd = 'none';
+                path.setAttribute('stroke', '#334155');
+                path.setAttribute('stroke-width', '1.35');
+                path.setAttribute('shape-rendering', 'crispEdges');
+                path.setAttribute('vector-effect', 'non-scaling-stroke');
+                path.style.strokeLinecap = 'square';
+                path.style.strokeLinejoin = 'miter';
+            });
+            drawCenteredFlowchartArrows(svg);
+        }
+
+        function drawCenteredFlowchartArrows(svg) {
+            svg.querySelectorAll('.custom-flowchart-arrow').forEach((arrow) => arrow.remove());
+            svg.querySelectorAll('path.flowchart-link').forEach((path) => {
+                const points = extractSvgPathPoints(path.getAttribute('d') || '');
+                if (points.length < 2) return;
+                const end = points[points.length - 1];
+                const previous = [...points].reverse().find((point) => point.x !== end.x || point.y !== end.y);
+                if (!previous) return;
+
+                const arrowPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                arrowPath.setAttribute('class', 'custom-flowchart-arrow');
+                arrowPath.setAttribute('d', buildCenteredArrowPath(previous, end));
+                path.parentNode.appendChild(arrowPath);
+            });
+        }
+
+        function extractSvgPathPoints(pathData) {
+            return [...pathData.matchAll(/[ML](-?\d+),(-?\d+)/g)].map((match) => ({
+                x: Number(match[1]),
+                y: Number(match[2])
+            }));
+        }
+
+        function buildCenteredArrowPath(previous, end) {
+            const dx = end.x - previous.x;
+            const dy = end.y - previous.y;
+            const length = Math.hypot(dx, dy) || 1;
+            const unitX = dx / length;
+            const unitY = dy / length;
+            const normalX = -unitY;
+            const normalY = unitX;
+            const arrowLength = 10;
+            const arrowWidth = 9;
+            const baseX = end.x - unitX * arrowLength;
+            const baseY = end.y - unitY * arrowLength;
+            const leftX = Math.round(baseX + normalX * (arrowWidth / 2));
+            const leftY = Math.round(baseY + normalY * (arrowWidth / 2));
+            const rightX = Math.round(baseX - normalX * (arrowWidth / 2));
+            const rightY = Math.round(baseY - normalY * (arrowWidth / 2));
+            return `M${end.x},${end.y}L${leftX},${leftY}L${rightX},${rightY}Z`;
+        }
+
+        function roundSvgPathCoordinates(pathData) {
+            return pathData.replace(/-?\d+(?:\.\d+)?/g, (value) => {
+                const number = Number(value);
+                if (!Number.isFinite(number)) return value;
+                return String(Math.round(number));
+            });
+        }
+
+        function straightenSvgPathSegments(pathData) {
+            const points = [...pathData.matchAll(/[ML](-?\d+),(-?\d+)/g)].map((match) => ({
+                x: Number(match[1]),
+                y: Number(match[2])
+            }));
+            if (points.length < 2) return pathData;
+
+            for (let index = 1; index < points.length; index += 1) {
+                const previous = points[index - 1];
+                const current = points[index];
+                if (Math.abs(previous.x - current.x) <= 1) current.x = previous.x;
+                if (Math.abs(previous.y - current.y) <= 1) current.y = previous.y;
+            }
+
+            return points
+                .map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x},${point.y}`)
+                .join('');
+        }
+
+        function normalizeMermaidSource(source) {
+            const lines = source.trim().split(/\r?\n/).filter((line) => line.trim());
+            if (!lines.length) return '';
+
+            const firstDiagramLine = lines.find((line) => !line.trim().startsWith('%%')) || '';
+            const isFlowchart = /^(flowchart|graph)\s+/i.test(firstDiagramLine.trim());
+            if (!isFlowchart) return lines.join('\n');
+
+            const withoutInit = lines.filter((line) => !line.trim().startsWith('%%{init:'));
+            const normalized = withoutInit.map((line) => {
+                const trimmed = line.trim();
+                if (/^graph\s+TD/i.test(trimmed)) return line.replace(/graph\s+TD/i, 'flowchart TD');
+                if (/^graph\s+LR/i.test(trimmed)) return line.replace(/graph\s+LR/i, 'flowchart TD');
+                if (/^flowchart\s+LR/i.test(trimmed)) return line.replace(/flowchart\s+LR/i, 'flowchart TD');
+                return line;
+            });
+            return [flowchartInit, ...normalized].join('\n');
+        }
+
+        async function generateDiagram() {
+            const text = userInput.value.trim();
+            if (!text) {
+                showToast('先输入一段企业需求');
+                userInput.focus();
+                return;
+            }
+
+            generateBtn.disabled = true;
+            generateBtn.textContent = 'AI 生成中';
+            previewStatus.textContent = 'calling AI';
+            try {
+                const response = await fetch('/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        user_input: text,
+                        diagram_type: selectedType
+                    })
+                });
+
+                if (!response.ok) {
+                    const error = await response.json().catch(() => ({}));
+                    throw new Error(error.detail || '生成失败');
+                }
+
+                const data = await response.json();
+                setSource(data.mermaid_code || '');
+                showToast('图表已生成');
+            } catch (error) {
+                preview.innerHTML = `<div class="error">${escapeHtml(error.message || String(error))}</div>`;
+                previewStatus.textContent = 'error';
+                setExportReady(false);
+            } finally {
+                generateBtn.disabled = false;
+                generateBtn.textContent = 'AI 智能生成';
+            }
+        }
+
+        async function normalizeSource() {
+            const source = getSource();
+            if (!source.trim()) {
+                showToast('当前没有可规范化的源码');
+                return;
+            }
+
+            normalizeBtn.disabled = true;
+            normalizeBtn.textContent = '处理中';
+            try {
+                await normalizeSourceForExport();
+                showToast('源码已规范化');
+            } catch (error) {
+                showToast(error.message || '规范化失败');
+            } finally {
+                normalizeBtn.disabled = false;
+                normalizeBtn.textContent = '规范化';
+            }
+        }
+
+        async function normalizeSourceForExport() {
+            const source = getSource();
+            if (!source.trim()) {
+                throw new Error('当前没有可规范化的源码');
+            }
+
+            const response = await fetch('/normalize', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mermaid_code: source })
+            });
+
+            if (!response.ok) {
+                const error = await response.json().catch(() => ({}));
+                throw new Error(error.detail || '规范化失败');
+            }
+
+            const data = await response.json();
+            const normalizedSource = data.mermaid_code || source;
+            if (normalizedSource !== source) {
+                setSource(normalizedSource);
+            }
+            return normalizedSource;
+        }
+
+        function setExportReady(isReady) {
+            downloadSvgBtn.disabled = !isReady;
+        }
+
+        async function downloadSource() {
+            if (!getSource().trim()) {
+                showToast('当前没有可下载的源码');
+                return;
+            }
+
+            downloadSourceBtn.disabled = true;
+            downloadSourceBtn.textContent = '规范化中';
+            try {
+                const source = await normalizeSourceForExport();
+                const blob = new Blob([source], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `cppideis-source-${formatTimestamp()}.mmd`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+                showToast('规范化源码已开始下载');
+            } catch (error) {
+                showToast(error.message || '下载失败');
+            } finally {
+                downloadSourceBtn.disabled = false;
+                downloadSourceBtn.textContent = '下载源码';
+            }
+        }
+
+        function downloadSvg() {
+            const svg = preview.querySelector('svg');
+            if (!svg) {
+                showToast('当前没有可下载的 SVG');
+                return;
+            }
+
+            const clonedSvg = svg.cloneNode(true);
+            clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+            clonedSvg.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+            const svgSource = `<?xml version="1.0" encoding="UTF-8"?>\n${clonedSvg.outerHTML}`;
+            const blob = new Blob([svgSource], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `cppideis-diagram-${formatTimestamp()}.svg`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast('SVG 已开始下载');
+        }
+
+        async function copyDrawioSource() {
+            if (!getSource().trim()) {
+                showToast('当前没有可复制的源码');
+                return;
+            }
+
+            copyDrawioBtn.disabled = true;
+            copyDrawioBtn.textContent = '规范化中';
+            try {
+                const source = await normalizeSourceForExport();
+                try {
+                    await navigator.clipboard.writeText(source);
+                } catch {
+                    const fallback = document.createElement('textarea');
+                    fallback.value = source;
+                    document.body.appendChild(fallback);
+                    fallback.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(fallback);
+                }
+                showToast('规范化源码已复制，可到 Draw.io / ProcessOn 粘贴');
+            } catch (error) {
+                showToast(error.message || '复制失败');
+            } finally {
+                copyDrawioBtn.disabled = false;
+                copyDrawioBtn.textContent = '复制 Draw.io 源码';
+            }
+        }
+
+        function setPreviewZoom(nextZoom) {
+            previewZoom = Math.min(1.8, Math.max(0.5, nextZoom));
+            applyPreviewZoom();
+        }
+
+        function applyPreviewZoom() {
+            preview.style.transform = `scale(${previewZoom})`;
+            zoomStatus.textContent = `${Math.round(previewZoom * 100)}%`;
+        }
+
+        function formatTimestamp() {
+            const now = new Date();
+            const pad = (value) => String(value).padStart(2, '0');
+            return [
+                now.getFullYear(),
+                pad(now.getMonth() + 1),
+                pad(now.getDate()),
+                pad(now.getHours()),
+                pad(now.getMinutes()),
+                pad(now.getSeconds())
+            ].join('');
+        }
+
+        function escapeHtml(value) {
+            return value
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#039;');
+        }
+
+        function showToast(message) {
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2100);
+        }
+
+        document.getElementById('modeTabs').addEventListener('click', (event) => {
+            const button = event.target.closest('.mode-btn');
+            if (!button) return;
+            selectedType = button.dataset.type;
+            document.querySelectorAll('.mode-btn').forEach((item) => item.classList.remove('active'));
+            button.classList.add('active');
+        });
+
+        document.querySelector('.template-bar').addEventListener('click', (event) => {
+            const button = event.target.closest('.template-btn');
+            if (!button) return;
+            if (!button.dataset.template) return;
+            setSource(templates[button.dataset.template]);
+            showToast('模板已载入');
+        });
+
+        generateBtn.addEventListener('click', generateDiagram);
+        normalizeBtn.addEventListener('click', normalizeSource);
+        downloadSourceBtn.addEventListener('click', downloadSource);
+        downloadSvgBtn.addEventListener('click', downloadSvg);
+        copyDrawioBtn.addEventListener('click', copyDrawioSource);
+        zoomOutBtn.addEventListener('click', () => setPreviewZoom(previewZoom - 0.1));
+        zoomInBtn.addEventListener('click', () => setPreviewZoom(previewZoom + 0.1));
+        zoomResetBtn.addEventListener('click', () => setPreviewZoom(1));
+        userInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                generateDiagram();
+            }
+        });
+        sourceTextarea.addEventListener('input', scheduleRender);
+
+        initEditor();
+    </script>
+</body>
+</html>
